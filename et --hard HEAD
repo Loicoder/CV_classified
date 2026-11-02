@@ -1,0 +1,33 @@
+[33ma80e5ef[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mrefactor/new_data_flow[m[33m)[m HEAD@{0}: reset: moving to HEAD~2
+[33m736b0bc[m HEAD@{1}: reset: moving to HEAD~1
+[33m77b8fcf[m[33m ([m[1;31morigin/refactor/new_data_flow[m[33m)[m HEAD@{2}: commit: re-extract ìcv information
+[33m736b0bc[m HEAD@{3}: commit: re-extract cv information
+[33mb9373d2[m HEAD@{4}: commit: hoan thien decision tree, chinh sua ham danh gia va truc quan hoa ket qua danh gia, dong thoi xoa cac cv trung lap giua tap train va evaluation
+[33ma80e5ef[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mrefactor/new_data_flow[m[33m)[m HEAD@{5}: commit: SVM RBF kernel and KNN algorithm
+[33mfc65269[m HEAD@{6}: commit: hoan thanh co che danh gia, so sanh giua 3 mo hinh
+[33m745496e[m HEAD@{7}: commit: hoan thien model svm
+[33ma322af0[m HEAD@{8}: commit: hoan thanh mo hinh phan loai softmax regression
+[33m53ed36e[m HEAD@{9}: commit: hoan thien file danh gia thuat toan, them cac chi so precision, recall, f1 macro
+[33mb1ddd57[m HEAD@{10}: commit: hoan thanh naive bayes, tao lop danh gia thuat toan(recall, precision, f1, accuracy)
+[33m1bd3ad0[m HEAD@{11}: commit: xay dung thuat toan bayes ngay tho from scratch, su dung thu vien numpy
+[33m7c6f30e[m HEAD@{12}: commit: hoan thien buoc xay dung tap dac trung, luu vao features.pkl
+[33m2229b36[m HEAD@{13}: commit: xay dung ham tinh so nam kinh nghiem va tang suat skill
+[33me555729[m HEAD@{14}: commit: chinh sua ten file va ki tu trong json cho phu hop
+[33m265c0f4[m HEAD@{15}: commit: chay trich xuat thong tin va chuan hoa skills
+[33m9c60643[m HEAD@{16}: checkout: moving from main to refactor/new_data_flow
+[33m2ba1f32[m[33m ([m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m, [m[1;32mmain[m[33m)[m HEAD@{17}: checkout: moving from refactor/new_data_flow to main
+[33m9c60643[m HEAD@{18}: commit: hoan tat thay doi luong du lieu, chay thu thanh cong tren tap du lieu tho
+[33m9e25cb9[m HEAD@{19}: checkout: moving from main to refactor/new_data_flow
+[33m2ba1f32[m[33m ([m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m, [m[1;32mmain[m[33m)[m HEAD@{20}: checkout: moving from refactor/new_data_flow to main
+[33m9e25cb9[m HEAD@{21}: commit: tao luong xu ly du lieu moi: cv --> raw_text --> api --> info
+[33m2ba1f32[m[33m ([m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m, [m[1;32mmain[m[33m)[m HEAD@{22}: checkout: moving from main to refactor/new_data_flow
+[33m2ba1f32[m[33m ([m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m, [m[1;32mmain[m[33m)[m HEAD@{23}: commit: hoan thanh tinh nang chuan hoa ky nang
+[33m9275b1a[m HEAD@{24}: commit: dang phat trien tinh nang chuan hoa ki nang
+[33m5c34b48[m HEAD@{25}: commit: them cv qa vàa uiux de can bang du lieu
+[33mf7a8b6c[m HEAD@{26}: pull --tags origin main: Fast-forward
+[33mc556275[m HEAD@{27}: reset: moving to HEAD
+[33mc556275[m HEAD@{28}: reset: moving to HEAD~1
+[33mf7a8b6c[m HEAD@{29}: commit: Trich xuat thong tin huu ich tu file json raw text cv, sau do relabel lai label dua vao thong tin huu ich da trich xuat
+[33mc556275[m HEAD@{30}: commit: them file gan nhan tu dong va bo sung so luong cv
+[33m8b5617a[m HEAD@{31}: commit: them cv va co che tư sap xep cv vao cac thu muc de chuan bi dan nhan
+[33m9f56a1d[m HEAD@{32}: clone: from https://github.com/Loicoder/CV_classified.git

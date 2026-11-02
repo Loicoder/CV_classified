@@ -6,16 +6,20 @@ class ModelEvaluator:
                 model_name,
                 model,
                 X_train,
-                X_evaluation,
                 Y_train,
-                Y_evaluation,
-                classes):
+                classes,
+                X_evaluation=None,
+                Y_evaluation=None,
+                Y_test=None,
+                X_test=None):
         self.model_name = model_name
         self.model = model
         self.X_train = X_train
         self.X_evaluation = X_evaluation
+        self.X_test = X_test
         self.Y_train = Y_train
         self.Y_evaluation = Y_evaluation
+        self.Y_test = Y_test
         self.classes = classes
         self.result = {}
 
@@ -87,6 +91,43 @@ class ModelEvaluator:
         predict_time = predict_end_time - predict_start_time
 
         confusion_matrix = self.create_confusion_matrix(self.Y_evaluation, predict)
+        precisions, recalls, accuracy, f1s, macro_prec, macro_rec, macro_f1 = self.cal_eva_value_by_class(confusion_matrix)
+
+        metrics = {
+            "model_name": self.model_name,
+            "precision_per_class": precisions,
+            "recall_per_class": recalls,
+            "f1_per_class": f1s,
+            "accuracy": accuracy,
+            "macro_precision": macro_prec,
+            "macro_recall": macro_rec,
+            "macro_f1": macro_f1,
+            "training_time": training_time,
+            "predict_time": predict_time,
+            "confusion_matrix": confusion_matrix
+        }
+
+        params = self.model.get_params()
+
+        self.result = {**metrics, **params}
+
+        return self.result
+    
+    def evaluate_test(self):
+        if self.X_test is None or self.Y_test is None:
+            raise ValueError("X_test and Y_test must be provided for test evaluation.")
+        
+        fit_start_time = time.perf_counter()
+        self.model.fit(self.X_train, self.Y_train)
+        fit_end_time = time.perf_counter()
+        training_time = fit_end_time - fit_start_time
+        
+        predict_start_time = time.perf_counter()
+        predict = self.model.predict(self.X_test)
+        predict_end_time = time.perf_counter()
+        predict_time = predict_end_time - predict_start_time
+
+        confusion_matrix = self.create_confusion_matrix(self.Y_test, predict)
         precisions, recalls, accuracy, f1s, macro_prec, macro_rec, macro_f1 = self.cal_eva_value_by_class(confusion_matrix)
 
         metrics = {

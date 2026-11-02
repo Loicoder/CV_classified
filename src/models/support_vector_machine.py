@@ -1,9 +1,9 @@
 import numpy as np
 
 class SupportVectorMachine():
-    def __init__(self, iters: int = 1000,
-                gamma: float = 1e-4,
-                C: float = 100000):
+    def __init__(self, iters: int = 1500,
+                gamma: float = 0.0005,
+                C: float = 200):
         self.name = "SupportVectorMachine"
         self.iters = iters
         self.gamma = gamma
@@ -24,13 +24,16 @@ class SupportVectorMachine():
         self.ks = []
         self.y = []
         self.X_train = X.copy()
+
+        k_matrix = self._rbf_kernel(X, X)
+
         for i, _class in enumerate(self._classes):
             y_binary = np.where(y == _class, 1, -1)
-            a, b, k = self.fit_binary(X, y_binary)
+
+            a, b = self.fit_binary(X, y_binary, k_matrix)
 
             self.alphas.append(a)
             self.bias.append(b)  
-            self.ks.append(k)
             self.y.append(y_binary)
             
         return self
@@ -57,48 +60,54 @@ class SupportVectorMachine():
 
         return np.exp(-self.gamma * squared_distance)
 
-    def fit_binary(self, X, y):
-        n_samples, n_features = X.shape
+    def fit_binary(self, X, y, k_matrix):
+        n_samples = len(y)
 
-        alphas = np.zeros(n_samples)
+        alphas = np.zeros(n_samples, dtype=np.float64)
         bias = 0.0
 
-        k_matrix = self._rbf_kernel(X, X)
+        if k_matrix is None:
+            k_matrix = self._rbf_kernel(X, X)
 
-        for k in range(self.iters):
-            scores = self.score_func(alphas, k_matrix, bias, y)
+        scores = (alphas * y) @ k_matrix + bias
 
+        for _ in range(self.iters):
             i = np.random.randint(n_samples)
             j = np.random.randint(n_samples - 1)
 
-            if j >= i: j += 1   
+            if j >= i:
+                j += 1
 
             E_i = scores[i] - y[i]
             E_j = scores[j] - y[j]
 
             if y[i] != y[j]:
-                L = max(0, alphas[j] - alphas[i])
+                L = max(0.0, alphas[j] - alphas[i])
                 H = min(self.C, self.C + alphas[j] - alphas[i])
             else:
-                L = max(0, alphas[i] + alphas[j] - self.C)
+                L = max(0.0, alphas[i] + alphas[j] - self.C)
                 H = min(self.C, alphas[i] + alphas[j])
 
-            if L == H: continue
+            if L == H:
+                continue
 
-            eta = 2 * k_matrix[i, j] - k_matrix[i, i] - k_matrix[j, j]
-            if eta >= 0: continue
+            eta = (2 * k_matrix[i, j] - k_matrix[i, i] - k_matrix[j, j])
 
-            alpha_j_old = alphas[j]
+            if eta >= 0:
+                continue
+
             alpha_i_old = alphas[i]
+            alpha_j_old = alphas[j]
+            bias_old = bias
 
             alphas[j] -= y[j] * (E_i - E_j) / eta
             alphas[j] = np.clip(alphas[j], L, H)
 
+            alphas[i] = (alpha_i_old + y[i] * y[j] * (alpha_j_old - alphas[j]))
 
-            alphas[i] = alpha_i_old + y[i] * y[j] * (alpha_j_old - alphas[j])
+            b1 = (bias_old - E_i - y[i] * (alphas[i] - alpha_i_old) * k_matrix[i, i] - y[j] * (alphas[j] - alpha_j_old) * k_matrix[i, j])
 
-            b1 = (bias - E_i - y[i] * (alphas[i] - alpha_i_old) * k_matrix[i, i] - y[j] * (alphas[j] - alpha_j_old) * k_matrix[i, j])
-            b2 = (bias - E_j - y[i] * (alphas[i] - alpha_i_old) * k_matrix[i, j] - y[j] * (alphas[j] - alpha_j_old) * k_matrix[j, j])
+            b2 = (bias_old - E_j - y[i] * (alphas[i] - alpha_i_old) * k_matrix[i, j] - y[j] * (alphas[j] - alpha_j_old) * k_matrix[j, j])
 
             if 0 < alphas[i] < self.C:
                 bias = b1
@@ -107,7 +116,14 @@ class SupportVectorMachine():
             else:
                 bias = (b1 + b2) / 2
 
-        return alphas, bias, k_matrix
+            scores += ((alphas[i] - alpha_i_old) * y[i] * k_matrix[i, :])
+    
+            scores += ((alphas[j] - alpha_j_old) * y[j] * k_matrix[j, :])
+    
+            scores += bias - bias_old
+
+        return alphas, bias
+
 
     def score_func(self, alphas, k, bias: float, y):
         return (alphas * y) @ k + bias

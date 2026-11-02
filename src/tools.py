@@ -12,14 +12,13 @@ CATEGORY = [
     "UIUX_Designer"
 ]
 
-def count_info_per_category():
+def count_info_per_category(file_names):
     """
         in số lượng cv đã truy xuất thông tin quan trọng theo từng ngành nghề
         file_name là tên file chứa các json truy xuất thông tin
     """
-    files = ["train", "evaluation", "test"]
 
-    for file_name in files:
+    for file_name in file_names:
         file_name = file_name + ".json"
         count = {}
         for job in CATEGORY:
@@ -58,7 +57,7 @@ def count_cv_information():
         return 0
 
 if __name__ == "__main__":
-    count_info_per_category()
+    count_info_per_category(["train"])
     # count_cv_information()
 
 

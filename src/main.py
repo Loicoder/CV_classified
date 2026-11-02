@@ -1,9 +1,9 @@
 
-from naive_bayes import NaiveBayes
-from softmax_regression import SoftmaxRegression
-from support_vector_machine import SupportVectorMachine
-from k_nearest_neighbor import KNN
-from decision_tree import DecisionTree
+from models.naive_bayes import NaiveBayes
+from models.softmax_regression import SoftmaxRegression
+from models.support_vector_machine import SupportVectorMachine
+from models.k_nearest_neighbor import KNN
+from models.decision_tree import DecisionTree
 
 from evaluate import ModelEvaluator
 from pathlib import Path
@@ -11,6 +11,7 @@ from visualize import visualize
 import joblib
 import numpy as np
 import json
+import argparse as arg
 
 ROOT = Path(__file__).resolve().parent.parent
 PROCESSED_DATA = ROOT / "processed_data"
@@ -125,9 +126,74 @@ def cross_validation(fold_idxs, X, y, model_factory):
         "wrong_predictions": wrong_predictions
     }
 
+def cross_validation_all_models(X_train_scaled, X_train_unscaled, y, model_factorys, k=5, seed=301):
+    cross_valid_res = []
+    folds = split_folds(y, k, seed)
+    for factory in model_factorys:
+        model = factory()
+        if isinstance(model, NaiveBayes):
+            X_train = X_train_unscaled
+        else:
+            X_train = X_train_scaled
+
+        res = cross_validation(folds, X_train, y, factory)
+        cross_valid_res.append(res)
+    save_json_file(cross_valid_res, PROCESSED_DATA / "cv_baseline.json")
+
+def evaluate_all_models(
+    X_train_scaled, 
+    X_train_unscaled, 
+    X_eval_scaled, 
+    X_eval_unscaled, 
+    Y_train, 
+    Y_eval, 
+    models,
+    file_path: Path):
+    eval_data = []
+    for model in models:
+        if isinstance(model, NaiveBayes):
+            X_train = X_train_unscaled
+            X_evaluation = X_eval_unscaled
+        else:
+            X_train = X_train_scaled
+            X_evaluation = X_eval_scaled
+
+        evaluation = ModelEvaluator(model_name=model.name,
+                                model=model,
+                                X_train=X_train,
+                                X_evaluation=X_evaluation,
+                                Y_train=Y_train,
+                                Y_evaluation=Y_eval,
+                                classes=labels)
+        eval_data.append(evaluation.evaluate_test())
+    save_json_file(eval_data, file_path)
+
+def test_evaluation_for_softmax(
+    X_train, 
+    X_test,
+    Y_train,
+    Y_test):
+    model = SoftmaxRegression()
+    evaluation = ModelEvaluator(model_name=model.name,
+                            model=model,
+                            X_train=X_train,
+                            Y_train=Y_train,
+                            X_test=X_test,
+                            Y_test=Y_test,
+                            classes=labels)
+    test_data = evaluation.evaluate_test()
+    save_json_file(test_data, PROCESSED_DATA / "optimizes/final_evaluation.json")
+
 if __name__ == "__main__":
     # file paths
-    pre_optimize_file_path = PROCESSED_DATA / "pre_optimize.json"
+    parser = arg.ArgumentParser()
+    parser.add_argument(
+        "--file",
+        default=PROCESSED_DATA / "pre_optimize.json"
+    )
+
+    args = parser.parse_args()
+    file_path = PROCESSED_DATA / args.file
     data_file_path = Path("./processed_data/features.pkl")
 
     package = load_package(data_file_path)
@@ -141,7 +207,13 @@ if __name__ == "__main__":
     Y_eval = np.asarray(package["Y_eval"])
     Y_test = np.asarray(package["Y_test"])
 
-    pre_optimize_eval_data = []
+    model_factorys = [
+        lambda: NaiveBayes(),
+        lambda: SoftmaxRegression(),
+        lambda: SupportVectorMachine(),
+        lambda: KNN(),
+        lambda: DecisionTree()
+    ]
 
     models = [
         NaiveBayes(),
@@ -151,49 +223,9 @@ if __name__ == "__main__":
         DecisionTree()
     ]
 
-    model_factorys = [
-        lambda: NaiveBayes(),
-        lambda: SoftmaxRegression(),
-        lambda: SupportVectorMachine(),
-        lambda: KNN(),
-        lambda: DecisionTree()
-    ]
-
-    # cross_valid_res = []
-    # folds = split_folds(Y_train, k=5, seed=301)
-    # for factory in model_factorys:
-    #     model = factory()
-    #     if isinstance(model, NaiveBayes):
-    #         X_train = X_train_unscaled
-    #     else:
-    #         X_train = X_train_scaled
-
-    #     res = cross_validation(folds, X_train, Y_train, factory)
-    #     cross_valid_res.append(res)
-    # save_json_file(cross_valid_res, PROCESSED_DATA / "cv_baseline.json")
-
-
-    for model in models:
-        if isinstance(model, NaiveBayes):
-            X_train = X_train_unscaled
-            X_evaluation = X_eval_unscaled
-            X_test = X_test_unscaled
-        else:
-            X_train = X_train_scaled
-            X_evaluation = X_eval_scaled
-            X_test = X_test_scaled
-
-        evaluation = ModelEvaluator(model_name=model.name,
-                                model=model,
-                                X_train=X_train,
-                                X_evaluation=X_evaluation,
-                                Y_train=Y_train,
-                                Y_evaluation=Y_eval,
-                                classes=labels)
-        pre_optimize_eval_data.append(evaluation.evaluate())
-
-    save_json_file(pre_optimize_eval_data, pre_optimize_file_path)
-
+    # cross_validation_all_models(X_train_scaled, X_train_unscaled, Y_train, model_factorys)
+    # evaluate_all_models(X_train_scaled, X_train_unscaled, X_eval_scaled, X_eval_unscaled, Y_train, Y_eval, models, file_path)
+    test_evaluation_for_softmax(X_train_scaled, X_test_scaled, Y_train, Y_test)
 
 
 

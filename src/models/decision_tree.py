@@ -12,7 +12,7 @@ class Node():
         return self.value is not None
 
 class DecisionTree():
-    def __init__(self, min_sample_split=2, max_depth=1000):
+    def __init__(self, min_sample_split=50, max_depth=15):
         self.name = "DecisionTree"
         self.min_sample_split = min_sample_split
         self.max_depth = max_depth
@@ -38,8 +38,8 @@ class DecisionTree():
                 leaf_value = self._most_common_label(y)
                 return Node(value=leaf_value)
 
-        feat_idxs = np.random.choice(n_features, self.n_features, replace=False)
-
+        feat_idxs = np.arange(n_features)
+        
         best_feature, best_threshold = self._best_split(X, y, feat_idxs)
 
         if best_feature is None:
@@ -50,41 +50,82 @@ class DecisionTree():
         left = self._grow_tree(X[left_idxs, :], y[left_idxs], depth+1)
         right = self._grow_tree(X[right_idxs, :], y[right_idxs], depth+1)
         return Node(best_feature, best_threshold, left, right)
+    
+    def entropy_from_counts(self, counts):
+        total = np.sum(counts, axis=-1, keepdims=True)
+        probs = np.divide(
+            counts,
+            total,
+            out=np.zeros_like(counts, dtype=np.float64),
+            where=total != 0
+        )
+        log_probs = np.zeros_like(probs)
+        np.log(probs, out=log_probs, where=probs > 0)
+        return -np.sum(probs * log_probs, axis=-1)
 
-    def _best_split(self, X, y, n_features):
-        best_gain = 0
-        split_idx, split_threshold = None, None
+    def _best_split(self, X, y, feat_idxs):
+        n_samples = len(y)
 
-        for feat_idx in range(n_features):
-            X_col = X[:, feat_idx]
-            thresholds = np.unique(X_col)
+        _, y_encoded = np.unique(y, return_inverse=True)
+        n_classes = np.max(y_encoded) + 1
 
-            for thr in thresholds:
-                gain = self._calculate_gain(y, X_col, thr)
+        total_counts = np.bincount(
+            y_encoded, minlength=n_classes
+        )
 
-                if gain > best_gain:
-                    best_gain = gain
-                    split_idx = feat_idx
-                    split_threshold = thr
 
-        return split_idx, split_threshold
+        parent_entropy = self.entropy_from_counts(total_counts)
 
-    def _calculate_gain(self, y, X_col, threshold):
-        entropy_before = self._calculate_entropy(y)
+        best_gain = 0.0
+        best_feature = None
+        best_threshold = None
 
-        left_idxs, right_idxs = self._split(X_col, threshold)
+        for feat_idx in feat_idxs:
+            values = X[:, feat_idx]
 
-        if len(left_idxs) == 0 or len(right_idxs) == 0:
-            return 0
+            order = np.argsort(values)
+            sorted_values = values[order]
+            sorted_y = y_encoded[order]
 
-        n = len(y)
-        n_left, n_right = len(left_idxs), len(right_idxs)
-        entropy_left, entropy_right = self._calculate_entropy(y[left_idxs]), self._calculate_entropy(y[right_idxs])
+            split_positions = np.flatnonzero(
+                sorted_values[:-1] < sorted_values[1:]
+            )
 
-        entropy_after = (n_left/n) * entropy_left + (n_right/n) * entropy_right
+            if len(split_positions) == 0:
+                continue
 
-        information_gain = entropy_before - entropy_after
-        return information_gain
+            one_hot = np.eye(n_classes, dtype=np.int64)[sorted_y]
+            cumulative_counts = np.cumsum(one_hot, axis=0)
+
+            left_counts = cumulative_counts[split_positions]
+            right_counts = total_counts - left_counts
+
+            left_sizes = split_positions + 1
+            right_sizes = n_samples - left_sizes
+
+            left_entropy = self.entropy_from_counts(left_counts)
+            right_entropy = self.entropy_from_counts(right_counts)
+
+            child_entropy = (
+                left_sizes / n_samples * left_entropy
+                + right_sizes / n_samples * right_entropy
+            )
+
+            gains = parent_entropy - child_entropy
+            best_local_idx = np.argmax(gains)
+            gain = gains[best_local_idx]
+
+            if gain > best_gain:
+                pos = split_positions[best_local_idx]
+
+                best_gain = gain
+                best_feature = feat_idx
+                best_threshold = (
+                    sorted_values[pos] + sorted_values[pos + 1]
+                ) / 2.0
+
+        return best_feature, best_threshold
+
 
     def _split(self, X_col, threshold):
         left_idxs = np.argwhere(X_col <= threshold).flatten()

@@ -2,7 +2,7 @@ import numpy as np
 
 
 class SoftmaxRegression():
-    def __init__(self, learning_rate: float = 0.1, iters: int = 1000):
+    def __init__(self, learning_rate: float = 0.3, iters: int = 1000):
         self.name = "SoftmaxRegression"
         self.lr = learning_rate
         self.iters = iters
@@ -35,27 +35,30 @@ class SoftmaxRegression():
         
         return self
 
+    
     def _cal_loss_and_gradient(self, X, y_idx, w, b):
-        z = np.dot(X, w) + b
+        n_samples = X.shape[0]
 
-        # tính hàm mất mát
-        losses = []
-        for i, row in enumerate(z):
-            m = max(row)
-            log_sum = m + np.log(np.sum(np.exp(row-m)))
-            losses.append(log_sum - row[y_idx[i]])
-        loss = np.mean(losses)
+        z = X @ w + b
 
-        # gradient
+        z_max = np.max(z, axis=1, keepdims=True)
+        log_sum_exp = (
+            z_max[:, 0]
+            + np.log(np.sum(np.exp(z - z_max), axis=1))
+        )
+
+        correct_class_scores = z[np.arange(n_samples), y_idx]
+        loss = np.mean(log_sum_exp - correct_class_scores)
+
         grad = self._softmax_function(z)
-        for i in range(len(grad)):
-            grad[i, y_idx[i]] -= 1
-        
-        grad = grad / self.n_samples
-        grad_w = np.dot(X.T, grad)
+        grad[np.arange(n_samples), y_idx] -= 1
+        grad /= n_samples
+
+        grad_w = X.T @ grad
         grad_b = np.sum(grad, axis=0)
 
         return loss, grad_w, grad_b
+
 
     def _softmax_function(self, z):
         z = z - np.max(z, axis=1, keepdims=True)
