@@ -109,5 +109,5 @@ if __name__ == "__main__":
     )
 
     args = parser.parse_args()
-    file_path = PROCESSED_DATA / args.file
+    file_path = PROCESSED_DATA / "optimizes" / args.file
     visualize(file_path)

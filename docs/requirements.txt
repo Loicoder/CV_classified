@@ -1,0 +1,13 @@
+fastapi
+uvicorn
+python-multipart
+numpy
+pandas
+joblib
+scikit-learn
+PyMuPDF
+pytesseract
+Pillow
+python-docx
+python-dotenv
+openai

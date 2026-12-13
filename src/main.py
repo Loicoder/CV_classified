@@ -1,233 +1,185 @@
-
-from models.naive_bayes import NaiveBayes
-from models.softmax_regression import SoftmaxRegression
-from models.support_vector_machine import SupportVectorMachine
-from models.k_nearest_neighbor import KNN
-from models.decision_tree import DecisionTree
-
-from evaluate import ModelEvaluator
-from pathlib import Path
-from visualize import visualize
-import joblib
-import numpy as np
+import argparse
 import json
-import argparse as arg
+from pathlib import Path
+import numpy as np
+from career_recommender import recommend_career_paths
+import joblib
+import pandas as pd
 
-ROOT = Path(__file__).resolve().parent.parent
-PROCESSED_DATA = ROOT / "processed_data"
+from reader import CVReader
+from vectorization import build_feature_structure_optimized
+from extractor_api import extract_cv_api
+from extractor_information.extractor_regex import extract_cv
+from models.softmax_regression import SoftmaxRegression
+from skill_analyzer import get_top_skills
+from skill_recommender import load_role_profiles, recommend_missing_skills
 
-labels = [
-    "Business_Analyst",
-    "Developer",
-    "Quality_Assurance",
-    "UIUX_Designer"
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+PROCESSED_DATA_DIR = PROJECT_ROOT / "processed_data"
+DEFAULT_FEATURE_PATH = PROCESSED_DATA_DIR / "features.pkl"
+DEFAULT_TRAIN_DATA_PATH = PROCESSED_DATA_DIR / "train.json"
+NUMERIC_COLUMNS = [
+    "so_nam_kinh_nghiem", 
+    "so_luong_skill", 
+    "so_du_an", 
+    "so_cong_ty_da_lam",
+    "so_ngon_ngu_lap_trinh",
+    "so_ky_nang",
+    "so_cong_nghe_du_an",
+    "so_chung_chi"
 ]
 
-def load_package(file_path: Path):
-    if file_path.exists():
-        package = joblib.load(file_path)
-        return package
-    else:
-        print(f"[ERR] Cannot find {file_path.name} in the directory")
-        return None
 
-def save_json_file(data, file_path: Path):
-    file_path.parent.mkdir(parents=True, exist_ok=True)
-    with open(file_path, "w", encoding="utf-8") as file:
-        json.dump(convert_to_json(data), file, indent=4, ensure_ascii=False)
-
-def convert_to_json(data):
-    if isinstance(data, np.ndarray):
-        return data.tolist()
-
-    if isinstance(data, np.generic):
-        return data.item()
-
-    if isinstance(data, dict):
-        return {key: convert_to_json(value) for key, value in data.items()}
-
-    if isinstance(data, (list, tuple)):
-        return [convert_to_json(item) for item in data]
-
-    return data
-
-def split_folds(y, k=5, seed=0):
-    y = np.asarray(y)
-    rng = np.random.default_rng(seed)
-
-    class_indices = []
-
-    for label in np.unique(y):
-        indices = np.flatnonzero(y == label)
-        rng.shuffle(indices)
-        class_indices.append(indices)
-
-    folds = [[] for _ in range(k)]
-
-    for indices in class_indices:
-        parts = np.array_split(indices, k)
-
-        for i in range(k):
-            folds[i].extend(parts[i].tolist())
-
-    all_indices = np.arange(len(y))
-    result = []
-
-    for i in range(k):
-        val_idx = np.array(sorted(folds[i]), dtype=int)
-        train_idx = np.setdiff1d(all_indices, val_idx)
-
-        result.append((train_idx, val_idx))
-
-    return result
-
-def cross_validation(fold_idxs, X, y, model_factory):    
-    fold_scores = []
-    class_scores = []
-    wrong_predictions = []
-
-    for (train_idx, val_idx) in fold_idxs:
-        model = model_factory()
-        
-        X_train = X[train_idx]
-        y_train = y[train_idx]
-
-        X_val = X[val_idx]
-        y_val = y[val_idx]  
-
-        eval_model = ModelEvaluator(model_name=model.name,
-                            model=model,
-                            X_train=X_train,
-                            X_evaluation=X_val,
-                            Y_train=y_train,
-                            Y_evaluation=y_val,
-                            classes=labels)
-        eval_res = eval_model.evaluate()
-
-        fold_scores.append(eval_res["macro_f1"])
-        class_scores.append(eval_res["f1_per_class"])
-
-        y_pred = model.predict(X_val)
-        for i, idx in enumerate(val_idx):
-            if y_pred[i] != y_val[i]:
-                wrong_predictions.append({
-                    "sample_idx": int(idx),
-                    "y_true": str(y_val[i]),
-                    "y_pred": str(y_pred[i])
-                })
+def read_cv_text(cv_path: Path) -> str:
+    if not cv_path.is_file():
+        raise FileNotFoundError(f"Không tìm thấy CV: {cv_path}")
+    reader = CVReader(ocr_lang="vie+eng", min_chars_for_valid_pdf_text=10)
+    text = reader.read(cv_path)
+    if not text or not text.strip():
+        raise ValueError(f"Không đọc được nội dung CV: {cv_path.name}")
+    return text
 
 
-    return {
-        "model_name": model.name,
-        "fold_score": fold_scores,
-        "mean_macro_f1": float(np.mean(fold_scores)),
-        "std_macro_f1": float(np.std(fold_scores)),
-        "f1_per_class": class_scores,
-        "wrong_predictions": wrong_predictions
-    }
+def load_features(feature_path: Path) -> dict:
+    if not feature_path.is_file():
+        raise FileNotFoundError(
+            f"Không tìm thấy {feature_path}. Hãy chạy vectorization.py trước."
+        )
+    return joblib.load(feature_path)
 
-def cross_validation_all_models(X_train_scaled, X_train_unscaled, y, model_factorys, k=5, seed=301):
-    cross_valid_res = []
-    folds = split_folds(y, k, seed)
-    for factory in model_factorys:
-        model = factory()
-        if isinstance(model, NaiveBayes):
-            X_train = X_train_unscaled
-        else:
-            X_train = X_train_scaled
 
-        res = cross_validation(folds, X_train, y, factory)
-        cross_valid_res.append(res)
-    save_json_file(cross_valid_res, PROCESSED_DATA / "cv_baseline.json")
+def create_input_features(
+    extracted_data: dict,
+    package: dict,
+    scaled: bool = False
+) -> pd.DataFrame:
 
-def evaluate_all_models(
-    X_train_scaled, 
-    X_train_unscaled, 
-    X_eval_scaled, 
-    X_eval_unscaled, 
-    Y_train, 
-    Y_eval, 
-    models,
-    file_path: Path):
-    eval_data = []
-    for model in models:
-        if isinstance(model, NaiveBayes):
-            X_train = X_train_unscaled
-            X_evaluation = X_eval_unscaled
-        else:
-            X_train = X_train_scaled
-            X_evaluation = X_eval_scaled
-
-        evaluation = ModelEvaluator(model_name=model.name,
-                                model=model,
-                                X_train=X_train,
-                                X_evaluation=X_evaluation,
-                                Y_train=Y_train,
-                                Y_evaluation=Y_eval,
-                                classes=labels)
-        eval_data.append(evaluation.evaluate_test())
-    save_json_file(eval_data, file_path)
-
-def test_evaluation_for_softmax(
-    X_train, 
-    X_test,
-    Y_train,
-    Y_test):
-    model = SoftmaxRegression()
-    evaluation = ModelEvaluator(model_name=model.name,
-                            model=model,
-                            X_train=X_train,
-                            Y_train=Y_train,
-                            X_test=X_test,
-                            Y_test=Y_test,
-                            classes=labels)
-    test_data = evaluation.evaluate_test()
-    save_json_file(test_data, PROCESSED_DATA / "optimizes/final_evaluation.json")
-
-if __name__ == "__main__":
-    # file paths
-    parser = arg.ArgumentParser()
-    parser.add_argument(
-        "--file",
-        default=PROCESSED_DATA / "pre_optimize.json"
+    feature_dict = build_feature_structure_optimized(
+        extracted_data,
+        package["skill_dict"]
+    )
+    
+    reference = package["X_train_unscaled"]
+    X = pd.DataFrame([feature_dict]).reindex(
+        columns=reference.columns,
+        fill_value=0
     )
 
-    args = parser.parse_args()
-    file_path = PROCESSED_DATA / args.file
-    data_file_path = Path("./processed_data/features.pkl")
+    if not scaled:
+        return X
 
-    package = load_package(data_file_path)
-    X_train_scaled = package["X_train_scaled"].to_numpy(dtype=np.float64)
-    X_eval_scaled = package["X_eval_scaled"].to_numpy(dtype=np.float64)
-    X_test_scaled = package["X_test_scaled"].to_numpy(dtype=np.float64)
-    X_train_unscaled = package["X_train_unscaled"].to_numpy(dtype=np.float64)
-    X_eval_unscaled = package["X_eval_unscaled"].to_numpy(dtype=np.float64)
-    X_test_unscaled = package["X_test_unscaled"].to_numpy(dtype=np.float64)
-    Y_train = np.asarray(package["Y_train"])
-    Y_eval = np.asarray(package["Y_eval"])
-    Y_test = np.asarray(package["Y_test"])
+    scaler = package.get("scalar")
+    if scaler is None:
+        raise ValueError("features.pkl không chứa scalar.")
 
-    model_factorys = [
-        lambda: NaiveBayes(),
-        lambda: SoftmaxRegression(),
-        lambda: SupportVectorMachine(),
-        lambda: KNN(),
-        lambda: DecisionTree()
-    ]
+    scaled_numeric = pd.DataFrame(
+        scaler.transform(X[NUMERIC_COLUMNS]),
+        columns=NUMERIC_COLUMNS,
+        index=X.index
+    )
+    other_columns = [c for c in X.columns if c not in NUMERIC_COLUMNS]
+    return pd.concat([scaled_numeric, X[other_columns]], axis=1)
 
-    models = [
-        NaiveBayes(),
-        SoftmaxRegression(),
-        SupportVectorMachine(),
-        KNN(),
-        DecisionTree()
-    ]
-
-    # cross_validation_all_models(X_train_scaled, X_train_unscaled, Y_train, model_factorys)
-    # evaluate_all_models(X_train_scaled, X_train_unscaled, X_eval_scaled, X_eval_unscaled, Y_train, Y_eval, models, file_path)
-    test_evaluation_for_softmax(X_train_scaled, X_test_scaled, Y_train, Y_test)
+def predict_job_title(extracted: dict, package: dict, model: SoftmaxRegression):
+    print("[5] Dự đoán...")
+    X = create_input_features(extracted, package, scaled=True)
+    prediction = model.predict(X.to_numpy())
+    predicted_label = prediction[0]
+    return predicted_label
 
 
+def predict_cv(cv_path: Path, feature_path: Path = DEFAULT_FEATURE_PATH, train_dataset_path: Path = DEFAULT_TRAIN_DATA_PATH):
+    print("[1] Đọc CV...")
+    raw_text = read_cv_text(cv_path)
 
- 
-        
+    print("[2] Trích xuất thông tin...")
+    # extracted = extract_cv_api(raw_text)
+    extracted = extract_cv(raw_text) 
+    extracted["label"] = ""  
+
+    print("[3] Nạp feature package...")
+    package = load_features(feature_path)
+
+    print("[4] Huấn luyện mô hình...")
+    model = SoftmaxRegression()
+
+    X_train = package["X_train_scaled"]
+    y_train = package["Y_train"]
+
+    if hasattr(X_train, "to_numpy"):
+        X_train = X_train.to_numpy()
+    else:
+        X_train = np.asarray(X_train)
+
+    y_train = np.asarray(y_train)
+
+    model.fit(X_train, y_train)
+
+    # Dự đoán nhãn nghề nghiệp
+    predicted_label = predict_job_title(extracted, package, model)
+    extracted["label"] = predicted_label
+    
+    # Phân tích các kĩ năng nổi bật
+    print("[6] Phân tích các kĩ năng nổi bật...")
+    top_skills = get_top_skills(extracted, top_n=5)
+
+    # Gợi ý các kĩ năng còn thiếu
+    print("[7] Gợi ý các kĩ năng còn thiếu...")
+    role_profiles = load_role_profiles(train_dataset_path)
+    recommended_skills = recommend_missing_skills(
+        extracted,
+        predicted_role=predicted_label,
+        role_profiles=role_profiles,
+        top_n=5
+    )
+
+    # Gợi ý hướng phát triển nghề nghiệp
+    print("[8] Gợi ý hướng phát triển nghề nghiệp...")
+    with open(PROCESSED_DATA_DIR / "career_paths.json", "r", encoding="utf-8") as f:
+        career_paths = json.load(f)
+    grouped = recommend_career_paths(
+        extracted=extracted,
+        predicted_role=predicted_label,
+        career_paths=career_paths,
+        top_n=3,
+        required_weight=0.7,
+        bonus_weight=0.3,
+        min_score=0.0,
+        include_zero_match=True
+    )
+    
+
+    result = {
+        "cv_file": cv_path.name,
+        "predicted_role": predicted_label,
+        "top_skills": top_skills,
+        "recommended_skills": recommended_skills,
+        "career_paths": grouped
+    }
+    return result
+
+def parse_args():
+    parser = argparse.ArgumentParser(
+        description="GPT CV extraction and ML classification"
+    )
+    parser.add_argument("--cv", type=Path, help="Đường dẫn file CV.")
+
+    parser.add_argument(
+        "--features", type=Path, default=DEFAULT_FEATURE_PATH, 
+        help="Đường dẫn features.pkl.")
+    
+    parser.add_argument(
+        "--train", type=Path, default=DEFAULT_TRAIN_DATA_PATH,
+        help="Đường dẫn file dữ liệu huấn luyện.")
+    
+    return parser.parse_args()
+
+
+if __name__ == "__main__":
+    args = parse_args()
+    args.cv = PROJECT_ROOT / "raw_data" / "unclassified" / args.cv
+    try:
+        predict_cv(args.cv, args.features, args.train)
+    except Exception as exc:
+        print(f"\n[ERROR] {exc}")

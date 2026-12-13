@@ -1,9 +1,12 @@
-from pathlib import Path
-from datetime import datetime
-from sklearn.preprocessing import StandardScaler
 import json
-import pandas as pd
+import re
+import unicodedata
+from datetime import datetime
+from pathlib import Path
+
 import joblib
+import pandas as pd
+from sklearn.preprocessing import StandardScaler
 
 DATA_SET_NAME = {
     "train.json",
@@ -13,6 +16,94 @@ DATA_SET_NAME = {
 
 ROOT_PROJECT = Path(__file__).resolve().parent.parent
 PROCESSED_DATA = ROOT_PROJECT / "processed_data"
+
+CURRENT_DATE_VALUES = {
+    "current",
+    "currently",
+    "hien tai",
+    "hien tai nay",
+    "now",
+    "nay",
+    "present",
+}
+
+ROLE_KEYWORDS = {
+    "Developer": (
+        "developer",
+        "software engineer",
+        "programmer",
+        "lap trinh vien",
+        "front end developer",
+        "frontend developer",
+        "back end developer",
+        "backend developer",
+        "full stack developer",
+        "fullstack developer",
+        "mobile developer",
+        "web developer",
+    ),
+    "Quality_Assurance": (
+        "quality assurance",
+        "quality control",
+        "qa",
+        "qc engineer",
+        "software tester",
+        "tester",
+        "test analyst",
+        "test engineer",
+        "automation test",
+        "manual test",
+        "kiem thu",
+    ),
+    "Business_Analyst": (
+        "business analyst",
+        "business system analyst",
+        "business process analyst",
+        "business operations analyst",
+        "system analyst",
+        "product analyst",
+        "product owner",
+        "erp consultant",
+        "nghiep vu",
+    ),
+    "UIUX_Designer": (
+        "ui ux",
+        "ux ui",
+        "ui designer",
+        "ux designer",
+        "product designer",
+        "visual designer",
+        "web designer",
+        "interaction designer",
+        "ux researcher",
+        "user experience designer",
+        "user interface designer",
+        "thiet ke giao dien",
+        "thiet ke trai nghiem nguoi dung",
+    ),
+}
+
+
+def _normalize_text(value: str) -> str:
+    value = unicodedata.normalize("NFD", value.casefold())
+    value = "".join(
+        character
+        for character in value
+        if unicodedata.category(character) != "Mn"
+    )
+    value = value.replace("đ", "d")
+    return re.sub(r"[^a-z0-9]+", " ", value).strip()
+
+
+def is_current_date(value: str) -> bool:
+    if not isinstance(value, str):
+        return False
+    return _normalize_text(value) in CURRENT_DATE_VALUES
+
+
+def _month_index(year: int, month: int) -> int:
+    return year * 12 + month
+
 
 def read_json(file_path: Path):
     if file_path.exists():
@@ -25,59 +116,31 @@ def read_json(file_path: Path):
 
 ################################ Tính kinh nghiệm theo tháng ################################
 def date_from_string(string_date):
-    if string_date == "hien_tai":
-        return datetime.now().year*12 + datetime.now().month
+    if not isinstance(string_date, str) or not string_date.strip():
+        return None
 
-    try:
-        date = datetime.strptime(string_date, "%Y-%m").date()
-        year  = date.year
-        month = date.month
-        time = year * 12 + month
-        return time
-    except:
-        pass
+    value = string_date.strip().replace(".", "")
+    if is_current_date(value):
+        now = datetime.now()
+        return _month_index(now.year, now.month)
+    if re.fullmatch(r"(?:19|20)\d{2}-", value):
+        value = value[:-1]
 
-    try:
-        date = datetime.strptime(string_date, "%Y-%m-%d").date()
-        year  = date.year
-        month = date.month
-        time = year * 12 + month
-        return time
-    except:
-        pass
+    for date_format in (
+        "%Y-%m",
+        "%Y-%m-%d",
+        "%b %Y",
+        "%B %Y",
+        "%m/%Y",
+        "%m-%Y",
+        "%Y",
+    ):
+        try:
+            date = datetime.strptime(value, date_format)
+        except ValueError:
+            continue
+        return _month_index(date.year, date.month)
 
-    try:
-        date = datetime.strptime(string_date, "%Y").date()
-        year  = date.year
-        time = year * 12
-        return time
-    except:
-        pass
-
-    try:
-        date = datetime.strptime(string_date, "%m/%Y").date()
-        year  = date.year
-        time = year * 12
-        return time
-    except:
-        pass
-
-    try:
-        date = datetime.strptime(string_date, "%Y-").date()
-        year  = date.year
-        time = year * 12
-        return time
-    except:
-        pass
-
-    try:
-        date = datetime.strptime(string_date, "%m-%Y").date()
-        year  = date.year
-        time = year * 12
-        return time
-    except:
-        pass
-    
     print(f"[ERR] Cannot get date from string {string_date}")
     return None
 
@@ -101,7 +164,6 @@ def merge_overlap_month(time_list: list):
 
 def cal_experience_by_month(cv):
     time_list = []
-    sum = 0
     cv_exp = cv["information"]["kinh_nghiem"]
 
     if cv_exp == []:
@@ -121,11 +183,9 @@ def cal_experience_by_month(cv):
         return 0
 
     merged_time_list = merge_overlap_month(time_list)
+    total_months = sum(end - start for start, end in merged_time_list)
 
-    for start, end in merged_time_list:
-        sum += end - start
-
-    return round(sum / 12, 1)
+    return round(total_months / 12, 1)
 
 ################################################################################################
 
@@ -277,7 +337,16 @@ def build_feature_structure_optimized(cv_information: dict, skill_dict: dict):
 
     feature["so_du_an"] = len(info["du_an"])
 
-    feature["so_cong_ty_da_lam"] = len(info["kinh_nghiem"])
+    companies = set()
+    unnamed_experiences = 0
+    for experience in info["kinh_nghiem"]:
+        company = experience.get("cong_ty", "")
+        normalized_company = _normalize_text(company) if isinstance(company, str) else ""
+        if normalized_company:
+            companies.add(normalized_company)
+        else:
+            unnamed_experiences += 1
+    feature["so_cong_ty_da_lam"] = len(companies) + unnamed_experiences
 
     feature["so_ngon_ngu_lap_trinh"] = len(set(info["ngon_ngu_lap_trinh"]))
 
@@ -301,7 +370,27 @@ def build_feature_structure_optimized(cv_information: dict, skill_dict: dict):
 
     feature["co_du_an"] = int(len(info["du_an"]) > 0)
 
-    feature["co_dang_di_lam"] = int(any(exp["thoi_gian_ket_thuc"] == "hien_tai" for exp in info["kinh_nghiem"]))
+    feature["co_dang_di_lam"] = int(any(
+        is_current_date(exp.get("thoi_gian_ket_thuc", ""))
+        for exp in info["kinh_nghiem"]
+    ))
+
+    role_text_parts = []
+    for experience in info["kinh_nghiem"]:
+        title = experience.get("chuc_danh", "")
+        if isinstance(title, str):
+            role_text_parts.append(title)
+    for project in info["du_an"]:
+        role = project.get("vai_tro", "")
+        if isinstance(role, str):
+            role_text_parts.append(role)
+    role_text = f" {_normalize_text(' '.join(role_text_parts))} "
+
+    for role, keywords in ROLE_KEYWORDS.items():
+        feature[f"role_signal_{role}"] = int(any(
+            f" {_normalize_text(keyword)} " in role_text
+            for keyword in keywords
+        ))
 
 
     # Multi-hot
@@ -407,7 +496,7 @@ def load_dataset(filename: str):
 def save_features():
     train_dataset = load_dataset("train.json")
     eval_dataset = load_dataset("evaluation.json")
-    test_dataset = load_dataset("train.json")
+    test_dataset = load_dataset("test.json")
 
     skill_dict = skill_frequency_by_group(train_dataset)
 

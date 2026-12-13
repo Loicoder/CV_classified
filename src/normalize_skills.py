@@ -14,7 +14,7 @@ def collect_raw_skills():
         
     skills = []
     for set_name in sets:
-        folder_path = Path(f"./processed_data/{set_name}_info.json")
+        folder_path = Path(f"./processed_data/{set_name}.json")
             
         if folder_path.exists():
             with open(folder_path, "r", encoding="utf-8") as f:
@@ -25,8 +25,8 @@ def collect_raw_skills():
         
             
         for i in range(len(data)):
-            if data[i]["info"]:
-                data_info = data[i]["info"]
+            if data[i]["information"]:
+                data_info = data[i]["information"]
                 for skill in data_info["ngon_ngu_lap_trinh"]:
                     raw_skill = skill.strip()
                     if raw_skill != "":
@@ -35,8 +35,17 @@ def collect_raw_skills():
                     raw_skill = skill.strip()
                     if raw_skill != "":
                         skills.append(raw_skill.strip())
+                for skill in data_info["ky_nang_khac"]:
+                    raw_skill = skill.strip()
+                    if raw_skill != "":
+                        skills.append(raw_skill.strip())
                 for project in data_info["du_an"]:
                     for skill in project["cong_nghe_su_dung"]:
+                        raw_skill = skill.strip()
+                        if raw_skill != "":
+                            skills.append(raw_skill.strip())
+                for experience in data_info.get("kinh_nghiem", []):
+                    for skill in experience.get("cong_nghe_su_dung", []):
                         raw_skill = skill.strip()
                         if raw_skill != "":
                             skills.append(raw_skill.strip())
@@ -110,7 +119,7 @@ def normalize_skill():
         if batch_result is not None:
             normalized_skills.update(batch_result)
 
-    destination_file_path = "./processed_data/normalized_skills.json"
+    destination_file_path = "./processed_data/skill_mapping.json"
 
     print(f"Đang lưu file json vào thư mục {destination_file_path}")
     with open(destination_file_path, "w", encoding="utf-8") as f:
@@ -130,8 +139,8 @@ def reflex(skill_mapping, info_file_path: Path):
     
     data_len = len(data)
     for i in range(data_len):
-        if data[i]["info"]:
-            data_info = data[i]["info"]
+        if data[i]["information"]:
+            data_info = data[i]["information"]
 
             # ánh xạ ngôn ngữ lập trình
             new_languages = []
@@ -147,6 +156,32 @@ def reflex(skill_mapping, info_file_path: Path):
                 new_skills.append(normalize_skill_name)
             data_info["ky_nang"] = new_skills
 
+            # Ánh xạ kỹ năng khác
+            new_other_skills = []
+
+            for current_skill in data_info.get("ky_nang_khac", []):
+                normalize_name = skill_mapping.get(
+                    current_skill.strip(),
+                    current_skill
+                )
+                new_other_skills.append(normalize_name)
+
+            data_info["ky_nang_khac"] = new_other_skills
+
+
+            # Ánh xạ kỹ năng trong kinh nghiệm
+            for experience in data_info.get("kinh_nghiem", []):
+                new_experience_skills = []
+
+                for current_skill in experience.get("ky_nang", []):
+                    normalize_name = skill_mapping.get(
+                        current_skill.strip(),
+                        current_skill
+                    )
+                    new_experience_skills.append(normalize_name)
+
+                experience["ky_nang"] = new_experience_skills
+
             # ánh xạ công nghệ dự án
             for project in data_info["du_an"]:
                 new_techs = []
@@ -161,9 +196,10 @@ def reflex(skill_mapping, info_file_path: Path):
 
 if __name__ == "__main__":
     skill_mapping = normalize_skill()
-    
+    # with open ("./processed_data/skill_mapping.json", "r", encoding="utf-8") as f:
+    #     skill_mapping = json.load(f)
     sets = ["train", "evaluation", "test"]
     for set_name in sets:
-        file_path = Path(f"./processed_data/{set_name}_info.json")
+        file_path = Path(f"./processed_data/{set_name}.json")
         reflex(skill_mapping, file_path)
         

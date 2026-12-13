@@ -5,7 +5,7 @@ file cv vào thư mục tương ứng, đồng thời gom các thông tin vào f
 from openai import OpenAI, OpenAIError
 from dotenv import load_dotenv
 from pathlib import Path
-from cv_reader import CVReader
+from reader import CVReader
 import json
 import os
 import random
@@ -289,7 +289,7 @@ def split_data(info_file_path: Path, output_folder: Path, train_ratio: float = 0
     write_json(test, output_folder / "test.json")
 
 if __name__ == "__main__":
-    # main_process()
+    main_process()
     split_data(
         info_file_path=PROCESSED_DATA / "information.json",
         train_ratio=0.8,

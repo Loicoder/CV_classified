@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f7fb">
+    <title>CV Classifier</title>
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="CV Classifier - Trang chủ">
+        <span class="brand-mark" aria-hidden="true">C</span>
+        <span>CV<span class="brand-accent">Classifier</span></span>
+      </a>
+      <span class="topbar-note"><span class="status-dot"></span> Phân tích hồ sơ bằng AI</span>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow"><span></span> BƯỚC TIẾP THEO TRONG SỰ NGHIỆP</p>
+          <h1>CV của bạn phù hợp<br>với <span>nghề nghiệp nào?</span></h1>
+          <p class="hero-description">
+            Tải CV lên để khám phá vị trí phù hợp, những kỹ năng nổi bật
+            và hướng phát triển dành riêng cho bạn.
+          </p>
+        </div>
+
+        <aside class="upload-card" aria-labelledby="upload-title">
+          <div class="card-heading">
+            <div class="upload-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none">
+                <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14.5v4A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+            <div>
+              <h2 id="upload-title">Tải CV của bạn lên</h2>
+              <p>Chọn tệp từ thiết bị hoặc kéo thả vào đây</p>
+            </div>
+          </div>
+
+          <form id="upload-form">
+            <label class="dropzone" id="dropzone" for="cv-file">
+              <input
+                id="cv-file"
+                name="cv"
+                type="file"
+                accept=".pdf,.docx,.png,.jpg,.jpeg,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/png,image/jpeg"
+                required
+              >
+              <span class="drop-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <path d="M7 3.75h7l4 4v12.5H7a2 2 0 0 1-2-2v-12.5a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+                  <path d="M14 4v4h4M8.5 14h7m-7 3h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                </svg>
+              </span>
+              <span class="drop-title" id="file-name">Kéo thả CV vào đây</span>
+              <span class="drop-subtitle" id="file-hint">hoặc <span>chọn tệp từ thiết bị</span></span>
+              <span class="file-types">PDF, DOCX, JPG hoặc PNG · Tối đa 10 MB</span>
+            </label>
+
+            <p class="form-message" id="form-message" role="status" aria-live="polite"></p>
+            <button class="submit-button" id="submit-button" type="submit">
+              <span id="button-label">Phân tích CV miễn phí</span>
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+          </form>
+        </aside>
+      </section>
+
+      <section class="results" id="results" aria-live="polite" hidden>
+        <div class="results-heading">
+          <div>
+            <p class="eyebrow"><span></span> KẾT QUẢ PHÂN TÍCH</p>
+          </div>
+          <span class="result-file" id="result-file"></span>
+        </div>
+        <div class="result-grid">
+          <article class="result-card role-card">
+            <p class="result-label">Vị trí phù hợp</p>
+            <h3 id="predicted-role"></h3>
+            <p class="role-caption">Dựa trên kỹ năng và kinh nghiệm trong CV</p>
+          </article>
+          <article class="result-card">
+            <h3>Kỹ năng nổi bật</h3>
+            <div class="chips" id="top-skills"></div>
+          </article>
+          <article class="result-card">
+            <h3>Kỹ năng nên bổ sung</h3>
+            <div class="chips" id="recommended-skills"></div>
+          </article>
+        </div>
+        <div class="career-section">
+          <h3>Gợi ý hướng phát triển</h3>
+          <div id="career-paths" class="career-grid"></div>
+        </div>
+      </section>
+    </main>
+    <script src="./app.js" defer></script>
+  </body>
+</html>

@@ -5,10 +5,7 @@ from k_nearest_neighbor import KNN
 from decision_tree import DecisionTree
 
 import sys
-from pathlib import Path    
-sys.path.append(str(Path(__file__).resolve().parent.parent))
-from evaluate import ModelEvaluator
-
+from evaluate_models import ModelEvaluator
 from pathlib import Path
 import numpy as np
 import json
@@ -422,9 +419,9 @@ if __name__ == "__main__":
     Y_test = np.asarray(package["Y_test"])
 
     
-    # optimize_naive_bayes(X_train_unscaled, Y_train)
+    optimize_naive_bayes(X_train_unscaled, Y_train)
     optimize_softmax_regression(X_train_scaled, Y_train)
-    # optimize_svm(X_train_scaled, Y_train)   
-    # optimize_knn(X_train_scaled, Y_train)   
-    # optimize_decision_tree(X_train_scaled, Y_train)
+    optimize_svm(X_train_scaled, Y_train)   
+    optimize_knn(X_train_scaled, Y_train)   
+    optimize_decision_tree(X_train_scaled, Y_train)
 

@@ -99,9 +99,9 @@ if __name__ == "__main__":
     parser = arg.ArgumentParser()
     parser.add_argument(
         "--file",
-        default=PROCESSED_DATA / "pre_optimize.json"
+        default= PROCESSED_DATA / "optimizes"/ "pre_optimize.json"
     )
 
     args = parser.parse_args()
-    file_path = PROCESSED_DATA / args.file
+    file_path = PROCESSED_DATA / "optimizes"/ args.file
     visualize(file_path)
